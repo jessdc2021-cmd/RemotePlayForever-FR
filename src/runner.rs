@@ -74,7 +74,21 @@ impl LaunchPlan {
     pub fn for_target(target: &Path) -> Self {
         match crate::steam::detect_target_steam_appid(target) {
             Some(appid) => LaunchPlan::SteamApp { appid },
-            None => LaunchPlan::External,
+            None => {
+                // Opt in only when this exact external executable has already been
+                // registered as a non-Steam shortcut in Steam. Launching via Steam
+                // associates its own overlay/Input configuration with the game.
+                // Set the app ID explicitly to avoid accidentally launching another entry.
+                let shortcut_appid = std::env::var("RPF_NONSTEAM_SHORTCUT_APPID")
+                    .ok()
+                    .and_then(|value| value.trim().parse::<u32>().ok())
+                    .filter(|appid| *appid != 0);
+
+                match shortcut_appid {
+                    Some(appid) => LaunchPlan::SteamApp { appid },
+                    None => LaunchPlan::External,
+                }
+            }
         }
     }
 
