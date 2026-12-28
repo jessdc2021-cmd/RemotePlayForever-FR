@@ -716,7 +716,11 @@ impl Host {
     fn create_group(&mut self) -> Result<u32, String> {
         let existing = self.group();
         if existing != 0 {
-            return Ok(existing);
+            return Err(tr(
+                "A Remote Play Together group is already active for this game. End that session in the Steam overlay, then try again.",
+                "Grupa Remote Play Together jest już aktywna dla tej gry. Zakończ tę sesję w nakładce Steam, a następnie spróbuj ponownie.",
+            )
+            .into());
         }
         let accepted = self.call_u32_u32("BCreateRemotePlayGroup", self.appid) & 0xff != 0;
         log(&format!(

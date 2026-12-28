@@ -27,7 +27,18 @@ fn game_command(target: &Path, args: &[String]) -> Command {
 }
 
 /// Run `target` under the overlay and wait for it. Returns the process exit code.
-pub fn run_launcher(game_id: u32, target: &Path, args: &[String]) -> i32 {
+pub fn run_launcher(
+    game_id: u32,
+    target: &Path,
+    args: &[String],
+    process_job_name: Option<&str>,
+) -> i32 {
+    if let Some(name) = process_job_name {
+        if !crate::runner::attach_process_job(name) {
+            log("overlay: could not join parent process job; descendant tracking unavailable");
+            return 1;
+        }
+    }
     let id = game_id.to_string();
     // Read by the overlay DLL when it loads, and inherited by the game.
     unsafe {

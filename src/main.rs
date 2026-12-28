@@ -44,6 +44,10 @@ struct Cli {
     #[arg(long, hide = true)]
     motion_worker: Option<String>,
 
+    /// Internal: named Windows job object to join before launching a game
+    #[arg(long, hide = true)]
+    process_job: Option<String>,
+
     /// Internal: session host process for the given AppID
     #[arg(long, hide = true, value_name = "APPID")]
     host_session: Option<u32>,
@@ -121,6 +125,7 @@ fn main() -> Result<()> {
             game_id,
             std::path::Path::new(target),
             args,
+            cli.process_job.as_deref(),
         ));
     }
     if let Some(appid) = cli.host_session {

@@ -192,6 +192,133 @@ pub fn start_launch(target: &Path, args: &[String], inputs: GuestInputs) -> Resu
     })
 }
 
+// The parent creates a named job and passes its name to the overlay helper. The helper joins
+// before it launches the target, so game/launcher descendants cannot race past job assignment.
+#[cfg(windows)]
+mod process_job {
+    use std::ffi::c_void;
+    use std::mem::size_of;
+    use std::ptr::null_mut;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    type Handle = *mut c_void;
+
+    #[repr(C)]
+    struct BasicAccountingInformation {
+        total_user_time: i64,
+        total_kernel_time: i64,
+        this_period_total_user_time: i64,
+        this_period_total_kernel_time: i64,
+        total_page_fault_count: u32,
+        total_processes: u32,
+        active_processes: u32,
+        total_terminated_processes: u32,
+    }
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn CreateJobObjectW(attributes: *mut c_void, name: *const u16) -> Handle;
+        fn OpenJobObjectW(access: u32, inherit: i32, name: *const u16) -> Handle;
+        fn AssignProcessToJobObject(job: Handle, process: Handle) -> i32;
+        fn GetCurrentProcess() -> Handle;
+        fn QueryInformationJobObject(
+            job: Handle,
+            information_class: i32,
+            information: *mut c_void,
+            information_length: u32,
+            return_length: *mut u32,
+        ) -> i32;
+        fn CloseHandle(handle: Handle) -> i32;
+    }
+
+    pub struct ProcessJob {
+        handle: Handle,
+        name: String,
+    }
+
+    impl ProcessJob {
+        pub fn create() -> Option<Self> {
+            let ticks = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .ok()?
+                .as_nanos();
+            let name = format!("Local\\RemotePlayForever-{}-{ticks}", std::process::id());
+            let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
+            let handle = unsafe { CreateJobObjectW(null_mut(), wide.as_ptr()) };
+            if handle.is_null() {
+                None
+            } else {
+                Some(Self { handle, name })
+            }
+        }
+
+        pub fn name(&self) -> &str {
+            &self.name
+        }
+
+        /// Called by the helper before it spawns the selected executable.
+        pub fn join_current(name: &str) -> bool {
+            let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
+            let job = unsafe { OpenJobObjectW(0x0001, 0, wide.as_ptr()) }; // JOB_OBJECT_ASSIGN_PROCESS
+            if job.is_null() {
+                return false;
+            }
+            let assigned = unsafe { AssignProcessToJobObject(job, GetCurrentProcess()) } != 0;
+            unsafe { CloseHandle(job) };
+            assigned
+        }
+
+        /// Number of live processes in this job; `None` means the query failed.
+        pub fn active_processes(&self) -> Option<u32> {
+            let mut info: BasicAccountingInformation = unsafe { std::mem::zeroed() };
+            let ok = unsafe {
+                QueryInformationJobObject(
+                    self.handle,
+                    1, // JobObjectBasicAccountingInformation
+                    (&mut info as *mut BasicAccountingInformation).cast(),
+                    size_of::<BasicAccountingInformation>() as u32,
+                    null_mut(),
+                )
+            };
+            (ok != 0).then_some(info.active_processes)
+        }
+    }
+
+    impl Drop for ProcessJob {
+        fn drop(&mut self) {
+            unsafe { CloseHandle(self.handle) };
+        }
+    }
+}
+
+#[cfg(not(windows))]
+mod process_job {
+    pub struct ProcessJob;
+
+    impl ProcessJob {
+        pub fn create() -> Option<Self> {
+            None
+        }
+
+        pub fn name(&self) -> &str {
+            unreachable!("non-Windows builds do not create process jobs")
+        }
+
+        pub fn join_current(_name: &str) -> bool {
+            false
+        }
+
+        pub fn active_processes(&self) -> Option<u32> {
+            None
+        }
+    }
+}
+
+/// Attach the overlay helper to its parent's process job before it starts the game.
+pub fn attach_process_job(name: &str) -> bool {
+    process_job::ProcessJob::join_current(name)
+}
+
 enum Game {
     Steam {
         appid: u32,
@@ -199,6 +326,7 @@ enum Game {
     },
     Child {
         child: std::process::Child,
+        job: Option<process_job::ProcessJob>,
         started: Instant,
         detached: bool,
     },
@@ -220,22 +348,34 @@ impl Game {
             Game::Child { detached: true, .. } => true,
             Game::Child {
                 child,
+                job,
                 started,
                 detached,
             } => match child.try_wait() {
                 Ok(None) => true,
-                Ok(Some(exit)) if started.elapsed() < LAUNCHER_HANDOFF => {
-                    log(&format!(
-                        "Start process exited after {:?} ({exit}); treating it as a launcher",
-                        started.elapsed()
-                    ));
-                    let _ = events.send(HostEvent::Status(
-                        tr("The start process exited right away (a launcher). The session stays open until you end it.", "Proces startowy zakończył się od razu (launcher). Sesja trwa do ręcznego zakończenia.").into(),
-                    ));
-                    *detached = true;
-                    true
-                }
-                _ => false,
+                Ok(Some(exit)) => match job.as_ref().and_then(|job| job.active_processes()) {
+                    Some(active) => {
+                        if active > 0 {
+                            true
+                        } else {
+                            log(&format!("Tracked process tree exited ({exit})"));
+                            false
+                        }
+                    }
+                    None if started.elapsed() < LAUNCHER_HANDOFF => {
+                        log(&format!(
+                            "Start process exited after {:?} ({exit}); treating it as a launcher",
+                            started.elapsed()
+                        ));
+                        let _ = events.send(HostEvent::Status(
+                            tr("The start process exited right away (a launcher). The session stays open until you end it.", "Proces startowy zakończył się od razu (launcher). Sesja trwa do ręcznego zakończenia.").into(),
+                        ));
+                        *detached = true;
+                        true
+                    }
+                    None => false,
+                },
+                Err(_) => false,
             },
         }
     }
@@ -273,9 +413,16 @@ pub fn command_for(target: &Path) -> std::process::Command {
 
 /// Start a non-Steam game through the overlay launcher (see `overlay.rs`), which stays alive
 /// exactly as long as the game does.
-fn spawn_external(target: &Path, args: &[String]) -> Result<std::process::Child> {
+fn spawn_external(
+    target: &Path,
+    args: &[String],
+    process_job_name: Option<&str>,
+) -> Result<std::process::Child> {
     let exe = std::env::current_exe().context("current_exe")?;
     let mut command = std::process::Command::new(exe);
+    if let Some(name) = process_job_name {
+        command.arg("--process-job").arg(name);
+    }
     command
         .arg("--overlay-launch")
         .arg(NON_STEAM_SESSION_APPID.to_string())
@@ -348,10 +495,15 @@ fn run_launch(
                 tr("Starting", "Uruchamianie"),
                 target.display()
             ));
-            let child = spawn_external(target, args)?;
-            log(&format!("Child process spawned, PID: {}", child.id()));
+            let job = process_job::ProcessJob::create();
+            if job.is_none() {
+                log("Could not create a Windows job; using launcher handoff timeout");
+            }
+            let child = spawn_external(target, args, job.as_ref().map(|job| job.name()))?;
+            log(&format!("Overlay helper spawned, PID: {}", child.id()));
             Game::Child {
                 child,
+                job,
                 started: Instant::now(),
                 detached: false,
             }
