@@ -1,0 +1,17 @@
+name: build
+on: [push, pull_request]
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+      - run: go test ./...
+      - run: go vet ./...
+      - run: GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -o Partage.exe ./cmd/partage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Partage-windows-x64
+          path: Partage.exe

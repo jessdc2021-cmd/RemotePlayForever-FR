@@ -1,0 +1,9 @@
+.PHONY: test vet race windows
+test:
+	go test ./...
+vet:
+	go vet ./...
+race:
+	go test -race ./...
+windows:
+	./scripts/build-windows.sh

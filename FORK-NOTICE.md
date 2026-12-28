@@ -1,0 +1,1 @@
+Modified fork of KayZedd/remoteplayforever, licensed under MIT. Original copyright and license are preserved in LICENSE. This fork adds French localization, French build instructions, and Windows build automation. It is not an official upstream release.

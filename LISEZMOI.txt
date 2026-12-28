@@ -1,0 +1,9 @@
+RemotePlayForever - guide de compilation Windows
+
+1. Extrayez d'abord tout le ZIP avec « Extraire tout ».
+2. Installez Rust depuis https://rustup.rs et Visual Studio Build Tools avec la charge de travail C++.
+3. Depuis le dossier extrait, lancez compiler.bat et attendez la fin de la compilation.
+   L'executable sera dans target\release\remoteplayforever.exe.
+
+Alternative GitHub : ouvrez l'onglet Actions du depot, lancez le workflow
+Build Windows executable, puis telechargez l'artefact RemotePlayForever-Windows.
