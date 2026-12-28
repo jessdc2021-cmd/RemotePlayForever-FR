@@ -11,7 +11,7 @@ jobs:
       - run: go test ./...
       - run: go vet ./...
       - run: GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -o Partage.exe ./cmd/partage
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Partage-windows-x64
           path: Partage.exe
