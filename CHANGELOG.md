@@ -5,6 +5,13 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Added
+- Release Windows exe embeds a `requireAdministrator` manifest (normal UAC consent; debug/test binaries stay unelevated).
+- Session card button reopens Steam Remote Play Together UI for inviting friends; invite links remain as fallback. This uses the project’s existing undocumented Steam client interface, not an included Steamworks binding.
+
+### Changed
+- French docs distinguish the Rust Steam application from the separate incomplete Go `Partage` prototype and document UAC, privilege-matching, desktop streaming, renderer-hook and arbitrary-app limits.
+
+### Added
 - Application icon (window, taskbar, installer) and Windows version information embedded in the exe.
 - Drag a game's `.exe` onto the window to select it; Enter in the path field launches.
 - "New version available" banner from a single anonymous GitHub releases lookup on start; switch in Settings.

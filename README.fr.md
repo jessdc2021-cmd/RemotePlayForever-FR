@@ -1,6 +1,10 @@
 # Partage — prototype Windows x64
 
-**État : prototype incomplet, non utilisable pour jouer.** Ce dépôt contient du code original : serveur HTTPS local, jetons d’invitation, approbation admin, permissions et cœur d’état indépendant de la plateforme. Il ne prétend pas accomplir les fonctions manquantes listées ci-dessous.
+**Ce dépôt contient deux projets distincts.** Le prototype Go `Partage.exe` est incomplet et non utilisable pour jouer; les capacités décrites ci-dessous concernent uniquement l’application Rust `remoteplayforever.exe`, intégrée à Steam. Le serveur HTTPS local/jetons/approbation admin du prototype Go ne sont pas une partie de l’application RemotePlayForever.
+
+## Prototype Go `Partage`
+
+Les informations de démarrage et limites de ce prototype sont conservées ci-dessous. Il ne fournit ni capture ni diffusion vidéo/audio et n’est pas le produit Steam décrit dans le README anglais.
 
 ## Démarrage
 
@@ -32,7 +36,7 @@ Depuis la racine : `go test ./...`, `go vet ./...`, `go test -race ./...` (néce
 
 ## Steam et sécurité
 
-Steam Remote Play Together / RemotePlayWhatever / remoteplayforever sont des projets séparés; ce prototype n’intègre pas Steam. Ne pas contourner DRM, anti-triche ou protections de jeux. N’accordez clavier/souris qu’à des invités de confiance : l’injection d’entrée peut contrôler le bureau.
+RemotePlayForever est un projet distinct du prototype Go ci-dessus. Ne pas contourner DRM, anti-triche ou protections de jeux. N’accordez clavier/souris qu’à des invités de confiance : l’injection d’entrée peut contrôler le bureau.
 
 ## Licence et provenance
 
