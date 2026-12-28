@@ -44,6 +44,7 @@ pub enum HostEvent {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HostCommand {
     AddLink,
+    OpenInviteDialog,
     SetMotion(bool),
     SetInput(InputKind, bool),
     Stop,
@@ -97,6 +98,7 @@ impl HostCommand {
     pub fn to_line(self) -> String {
         match self {
             HostCommand::AddLink => "ADD".to_string(),
+            HostCommand::OpenInviteDialog => "INVITE".to_string(),
             HostCommand::SetMotion(on) => format!("MOTION {}", u8::from(on)),
             HostCommand::Stop => "STOP".to_string(),
             HostCommand::SetInput(kind, on) => {
@@ -116,6 +118,7 @@ impl HostCommand {
         let on = || it.clone().next().map(|v| v == "1");
         match kind.as_str() {
             "ADD" => Some(HostCommand::AddLink),
+            "INVITE" => Some(HostCommand::OpenInviteDialog),
             "STOP" => Some(HostCommand::Stop),
             "KBD" => Some(HostCommand::SetInput(InputKind::Keyboard, on()?)),
             "MOUSE" => Some(HostCommand::SetInput(InputKind::Mouse, on()?)),
@@ -260,6 +263,7 @@ mod tests {
     fn command_roundtrip() {
         let cmds = [
             HostCommand::AddLink,
+            HostCommand::OpenInviteDialog,
             HostCommand::Stop,
             HostCommand::SetMotion(true),
             HostCommand::SetMotion(false),

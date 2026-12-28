@@ -1,0 +1,39 @@
+diff --git a/LISEZMOI.md b/LISEZMOI.md
+index b6fb3e6..66bf0c9 100644
+--- a/LISEZMOI.md
++++ b/LISEZMOI.md
+@@ -22,6 +22,12 @@ Ouvrez **📚 Jeux Steam**, recherchez un jeu installé et cliquez sur **▶ Jou
+ 
+ Dans la session, copiez le **Lien d’invitation** avec **📋 Copier** et envoyez-le à chaque invité. Chaque lien individuel est destiné à un invité; cliquez sur **➕ Inviter un autre joueur** pour générer un autre lien. Il doit l’ouvrir dans Steam et accepter l’invitation. Utilisez **➕ Inviter un autre joueur** pour créer un lien supplémentaire. Les cases **⌨ Clavier**, **🖱 Souris** et **🎮 Manette** déterminent les entrées autorisées. Elles peuvent être modifiées pendant la session pour chaque invité connecté; les réglages par défaut se trouvent sous **⚙ Paramètres > Invités**.
+ 
++## Applications demandant l’administrateur (UAC)
++
++Si Windows refuse le lancement avec l’erreur 740, RemotePlayForever affiche une explication et ne tente pas d’élévation silencieuse. L’utilisateur doit lui-même approuver l’élévation Windows pour l’application cible, si elle est digne de confiance. Cela ne garantit pas la compatibilité : l’overlay Steam (Shift+Tab), l’entrée des invités et certaines fonctions Remote Play peuvent être bloqués lorsque le jeu élevé communique avec Steam lancé à un niveau d’intégrité inférieur. Ne désactivez pas l’UAC pour contourner cette limite.
++
++Les exécutables non-Steam sélectionnés restent pris en charge comme applications externes via l’AppID de test public 480; cela ne crée pas automatiquement une entrée de bibliothèque Steam distincte pour chaque programme. Steam gère les groupes et liens d’invitation; leur disponibilité et leur comportement dépendent du client Steam et du jeu.
++
+ ## Limites
+ 
+ La diffusion Steam Remote Play Together partage l’affichage du jeu/du bureau selon Steam; ce programme ne capture pas séparément une fenêtre de jeu et ne peut pas garantir un cadrage limité au jeu. Le comportement de capture dépend de Steam, du jeu et de ses paramètres.
+diff --git a/src/overlay.rs b/src/overlay.rs
+index d52711e..81794b7 100644
+--- a/src/overlay.rs
++++ b/src/overlay.rs
+@@ -65,6 +65,17 @@ pub fn run_launcher(
+         }
+         Err(e) => {
+             log(&format!("overlay: could not start {:?}: {e}", target));
++            if e.raw_os_error() == Some(740) {
++                let message = format!(
++                    "Windows requires administrator approval to start this program:\n{}\n\nRemotePlayForever will not bypass UAC or elevate silently. Start the target explicitly with Windows' Run as administrator option if you trust it. Steam overlay (Shift+Tab), guest input, and Remote Play behavior cannot be guaranteed for an elevated game because Steam may run at a lower integrity level.",
++                    target.display()
++                );
++                log(&format!("elevation required (ERROR_ELEVATION_REQUIRED / 740): {}", target.display()));
++                let _ = rfd::MessageDialog::new()
++                    .set_title("Administrator approval required")
++                    .set_description(&message)
++                    .show();
++            }
+             1
+         }
+     }

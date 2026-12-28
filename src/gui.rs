@@ -595,6 +595,17 @@ impl RemotePlayApp {
             if session.view.ready {
                 ui.add_space(4.0);
                 ui.horizontal_wrapped(|ui| {
+                    if ui.button(tr("👥 Open Steam Remote Play UI", "👥 Ouvrir l’interface Steam Remote Play"))
+                        .on_hover_text(tr(
+                            "Reopen Steam Remote Play Together UI. The invite link remains available as a fallback.",
+                            "Rouvre l’interface Remote Play Together de Steam. Le lien d’invitation reste disponible en solution de secours.",
+                        ))
+                        .clicked()
+                    {
+                        session.launch.send(HostCommand::OpenInviteDialog);
+                    }
+                });
+                ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new(tr("Guests may use:", "Goście mogą używać:")).strong());
                     for (label, kind, value) in [
                         (

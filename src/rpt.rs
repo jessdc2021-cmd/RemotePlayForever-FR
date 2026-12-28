@@ -854,6 +854,9 @@ impl Host {
                     Ok(HostCommand::AddLink) => {
                         self.add_guest_link();
                     }
+                    Ok(HostCommand::OpenInviteDialog) => {
+                        self.show_overlay();
+                    }
                     Ok(HostCommand::SetInput(kind, on)) => {
                         match kind {
                             InputKind::Keyboard => self.want.keyboard = on,
